@@ -1,24 +1,47 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { supabase } from './supabaseClient'
 import './App.css'
 
 function App() {
-  const [todos, setTodos] = useState([
-    { id: 1, text: '첫 번째 할 일', completed: false },
-  ])
+  const [todos, setTodos] = useState([])
   const [input, setInput] = useState('')
 
-  const addTodo = () => {
+  useEffect(() => {
+    fetchTodos()
+  }, [])
+
+  const fetchTodos = async () => {
+    const { data } = await supabase
+      .from('todos')
+      .select('*')
+      .order('created_at', { ascending: true })
+    if (data) setTodos(data)
+  }
+
+  const addTodo = async () => {
     const trimmed = input.trim()
     if (!trimmed) return
-    setTodos([...todos, { id: Date.now(), text: trimmed, completed: false }])
+    const { data } = await supabase
+      .from('todos')
+      .insert({ text: trimmed, completed: false })
+      .select()
+      .single()
+    if (data) setTodos([...todos, data])
     setInput('')
   }
 
-  const toggleTodo = (id) => {
-    setTodos(todos.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t)))
+  const toggleTodo = async (id, completed) => {
+    const { data } = await supabase
+      .from('todos')
+      .update({ completed: !completed })
+      .eq('id', id)
+      .select()
+      .single()
+    if (data) setTodos(todos.map((t) => (t.id === id ? data : t)))
   }
 
-  const deleteTodo = (id) => {
+  const deleteTodo = async (id) => {
+    await supabase.from('todos').delete().eq('id', id)
     setTodos(todos.filter((t) => t.id !== id))
   }
 
@@ -43,7 +66,7 @@ function App() {
       <ul className="todo-list">
         {todos.map((todo) => (
           <li key={todo.id} className={todo.completed ? 'completed' : ''}>
-            <span onClick={() => toggleTodo(todo.id)}>{todo.text}</span>
+            <span onClick={() => toggleTodo(todo.id, todo.completed)}>{todo.text}</span>
             <button className="delete-btn" onClick={() => deleteTodo(todo.id)}>
               삭제
             </button>
